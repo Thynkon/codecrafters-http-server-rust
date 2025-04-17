@@ -4,16 +4,19 @@ use std::net::TcpListener;
 
 use regex::Regex;
 
+mod http_methods;
 mod http_status;
 
 const HTTP_VERSION: &str = "1.1";
+const LISTENING_ADDR: &str = "127.0.0.1";
+const LISTENING_PORT: u32 = 4221;
 
 fn main() {
     // You can use print statements as follows for debugging, they'll be visible when running tests.
     println!("Logs from your program will appear here!");
 
-    let listener = TcpListener::bind("127.0.0.1:4221").unwrap();
-    let route_regex = Regex::new(r"(GET|POST|PATCH|UPDATE|DELETE)\ (?<route>.*)\ HTTP").unwrap();
+    let listener = TcpListener::bind(format!("{}:{}", LISTENING_ADDR, LISTENING_PORT)).unwrap();
+    let route_regex = Regex::new(r"^(?P<method>[A-Z]+) (?P<route>\S+) HTTP").unwrap();
     let mut status_code = http_status::HttpStatus::Ok;
 
     for stream in listener.incoming() {
@@ -26,7 +29,12 @@ fn main() {
                 let mut route: Option<String> = None;
 
                 if let Some(caps) = route_regex.captures(&buffer_str) {
+                    let method_str = &caps["method"];
                     route = Some(caps["route"].to_string());
+
+                    if let None = http_methods::HttpMethod::from_str(method_str) {
+                        status_code = http_status::HttpStatus::MethodNotAllowed;
+                    }
                 }
 
                 if let Some(r) = route {
