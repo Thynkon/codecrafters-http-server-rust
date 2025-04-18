@@ -1,8 +1,8 @@
-use std::io::{Read, Write};
-#[allow(unused_imports)]
-use std::net::TcpListener;
+use async_std::{net::TcpStream, prelude::*};
+use futures::stream::StreamExt;
 
-use regex::Regex;
+use async_std::net::TcpListener;
+use std::str;
 use std::str::FromStr;
 
 mod http_methods;
@@ -10,7 +10,6 @@ mod http_response;
 mod http_resquest;
 mod http_status;
 
-use http_methods::*;
 use http_response::*;
 use http_resquest::*;
 use http_status::*;
@@ -71,39 +70,42 @@ fn request_handler(request: &HttpRequest) -> HttpResponse {
     response
 }
 
-fn main() {
+async fn handle_connection(mut stream: TcpStream) {
+    let mut buffer = [0; 1024];
+    stream.read(&mut buffer).await.unwrap();
+
+    let s = str::from_utf8(&buffer).unwrap();
+    match HttpRequest::from_str(s) {
+        Ok(request) => {
+            let http_response = request_handler(&request);
+            let response_str = http_response.to_string();
+            stream.write_all(response_str.as_bytes()).await.unwrap();
+            stream.flush().await.unwrap();
+        }
+        Err(_) => {
+            let mut bad_request = HttpResponse::new();
+            bad_request.set_code(HttpStatus::BadRequest);
+            let response_str = bad_request.to_string();
+            stream.write_all(response_str.as_bytes()).await.unwrap();
+            stream.flush().await.unwrap();
+        }
+    }
+}
+
+#[async_std::main]
+async fn main() {
     // You can use print statements as follows for debugging, they'll be visible when running tests.
     println!("Logs from your program will appear here!");
 
-    let listener = TcpListener::bind(format!("{}:{}", LISTENING_ADDR, LISTENING_PORT)).unwrap();
+    let listener = TcpListener::bind(format!("{}:{}", LISTENING_ADDR, LISTENING_PORT))
+        .await
+        .unwrap();
 
-    for stream in listener.incoming() {
-        match stream {
-            Ok(mut stream) => {
-                let mut buffer = [0; 512];
-                let _bytes_read = stream.read(&mut buffer).unwrap();
-
-                let buffer_str = String::from_utf8_lossy(&buffer).to_string();
-
-                match HttpRequest::from_str(&buffer_str) {
-                    Ok(request) => {
-                        let http_response = request_handler(&request);
-                        let response_str = http_response.to_string();
-                        stream.write_all(response_str.as_bytes()).unwrap();
-                    }
-                    Err(_) => {
-                        let mut bad_request = HttpResponse::new();
-                        bad_request.set_code(HttpStatus::BadRequest);
-                        let response_str = bad_request.to_string();
-                        stream.write_all(response_str.as_bytes()).unwrap();
-                    }
-                }
-
-                println!("accepted new connection");
-            }
-            Err(e) => {
-                println!("error: {}", e);
-            }
-        }
-    }
+    listener
+        .incoming()
+        .for_each_concurrent(None, |tcp_stream| async move {
+            let tcp_stream = tcp_stream.unwrap();
+            handle_connection(tcp_stream).await;
+        })
+        .await;
 }
