@@ -2,8 +2,12 @@ use async_std::{net::TcpStream, prelude::*};
 use futures::stream::StreamExt;
 
 use async_std::net::TcpListener;
-use std::str;
+use std::fs::File;
+use std::io::Read;
+use std::path::Path;
 use std::str::FromStr;
+use std::sync::Arc;
+use std::{env, str};
 
 mod http_methods;
 mod http_response;
@@ -52,7 +56,35 @@ fn user_agent_handler(request: &HttpRequest, response: &mut HttpResponse) {
     };
 }
 
-fn request_handler(request: &HttpRequest) -> HttpResponse {
+// fn file_handler(request: &HttpRequest, response: &mut HttpResponse) {
+fn file_handler(request: &HttpRequest, response: &mut HttpResponse, base_dir: &str) {
+    let file_name = request.path.strip_prefix("/files/").unwrap_or("");
+    let binding = base_dir.to_owned() + file_name;
+    let path = Path::new(&binding);
+
+    println!("Path: {}, filename: {}", path.to_str().unwrap(), file_name);
+
+    if !path.exists() {
+        response.set_code(HttpStatus::NotFound);
+        return;
+    }
+
+    let mut file = File::open(path).unwrap();
+
+    response.add_header(HttpHeader::new(
+        HttpHeaderName::ContentType,
+        "application/octet-stream".to_string(),
+    ));
+
+    let mut buffer = Vec::new();
+    file.read_to_end(&mut buffer).unwrap();
+
+    response.add_header(HttpHeader::new(HttpHeaderName::ContentLength, buffer.len()));
+    response.set_body(&buffer);
+}
+
+// fn request_handler(request: &HttpRequest) -> HttpResponse {
+fn request_handler(request: &HttpRequest, base_dir: &Option<String>) -> HttpResponse {
     let mut response = HttpResponse::new();
 
     println!("{}", request);
@@ -61,6 +93,8 @@ fn request_handler(request: &HttpRequest) -> HttpResponse {
         index_handler(request, &mut response);
     } else if request.path.starts_with("/echo") {
         echo_handler(request, &mut response);
+    } else if request.path.starts_with("/files") {
+        file_handler(request, &mut response, &base_dir.clone().unwrap());
     } else if request.path == "/user-agent" {
         user_agent_handler(request, &mut response);
     } else {
@@ -70,14 +104,14 @@ fn request_handler(request: &HttpRequest) -> HttpResponse {
     response
 }
 
-async fn handle_connection(mut stream: TcpStream) {
+async fn handle_connection(mut stream: TcpStream, base_dir: Arc<Option<String>>) {
     let mut buffer = [0; 1024];
     stream.read(&mut buffer).await.unwrap();
 
     let s = str::from_utf8(&buffer).unwrap();
     match HttpRequest::from_str(s) {
         Ok(request) => {
-            let http_response = request_handler(&request);
+            let http_response = request_handler(&request, &base_dir);
             let response_str = http_response.to_string();
             stream.write_all(response_str.as_bytes()).await.unwrap();
             stream.flush().await.unwrap();
@@ -97,15 +131,33 @@ async fn main() {
     // You can use print statements as follows for debugging, they'll be visible when running tests.
     println!("Logs from your program will appear here!");
 
+    let mut args = env::args();
+    let _program = args.next();
+
+    let mut directory: Option<String> = None;
+
+    while let Some(arg) = args.next() {
+        if arg == "--directory" {
+            if let Some(dir_value) = args.next() {
+                directory = Some(dir_value);
+            }
+        }
+    }
+
+    let directory = Arc::new(directory);
+
     let listener = TcpListener::bind(format!("{}:{}", LISTENING_ADDR, LISTENING_PORT))
         .await
         .unwrap();
 
     listener
         .incoming()
-        .for_each_concurrent(None, |tcp_stream| async move {
-            let tcp_stream = tcp_stream.unwrap();
-            handle_connection(tcp_stream).await;
+        .for_each_concurrent(None, move |tcp_stream| {
+            let directory = Arc::clone(&directory);
+            async move {
+                let tcp_stream = tcp_stream.unwrap();
+                handle_connection(tcp_stream, directory).await;
+            }
         })
         .await;
 }
