@@ -1,3 +1,6 @@
+use core::fmt;
+use std::str::FromStr;
+
 #[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
 pub enum HttpMethod {
     Get,
@@ -25,19 +28,31 @@ impl HttpMethod {
             HttpMethod::Connect => "CONNECT",
         }
     }
+}
 
-    pub fn from_str(method: &str) -> Option<Self> {
+impl FromStr for HttpMethod {
+    type Err = ();
+
+    fn from_str(method: &str) -> Result<Self, Self::Err> {
         match method {
-            "GET" => Some(HttpMethod::Get),
-            "POST" => Some(HttpMethod::Post),
-            "PUT" => Some(HttpMethod::Put),
-            "DELETE" => Some(HttpMethod::Delete),
-            "PATCH" => Some(HttpMethod::Patch),
-            "HEAD" => Some(HttpMethod::Head),
-            "OPTIONS" => Some(HttpMethod::Options),
-            "TRACE" => Some(HttpMethod::Trace),
-            "CONNECT" => Some(HttpMethod::Connect),
-            _ => None,
+            "GET" => Ok(HttpMethod::Get),
+            "POST" => Ok(HttpMethod::Post),
+            "PUT" => Ok(HttpMethod::Put),
+            "DELETE" => Ok(HttpMethod::Delete),
+            "PATCH" => Ok(HttpMethod::Patch),
+            "HEAD" => Ok(HttpMethod::Head),
+            "OPTIONS" => Ok(HttpMethod::Options),
+            "TRACE" => Ok(HttpMethod::Trace),
+            "CONNECT" => Ok(HttpMethod::Connect),
+            _ => Err(()),
         }
+    }
+}
+
+impl fmt::Display for HttpMethod {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        write!(f, "{}", self.as_str())?;
+
+        Ok(())
     }
 }

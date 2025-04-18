@@ -1,9 +1,9 @@
-use std::fmt;
+use std::{fmt, str::FromStr};
 
 use crate::http_status::HttpStatus;
 
-const HTTP_VERSION: &str = "1.1";
-const HTTP_DELIMITER: &str = "\r\n";
+pub const HTTP_VERSION: &str = "1.1";
+pub const HTTP_DELIMITER: &str = "\r\n";
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum HttpHeaderName {
@@ -57,6 +57,14 @@ impl HttpHeader {
             value: Box::new(value),
         }
     }
+
+    pub fn get_key(&self) -> &HttpHeaderName {
+        &self.key
+    }
+
+    pub fn get_value(&self) -> String {
+        self.value.to_string()
+    }
 }
 
 impl fmt::Display for HttpHeader {
@@ -65,17 +73,50 @@ impl fmt::Display for HttpHeader {
     }
 }
 
-pub struct HttpResponse<'a> {
-    version: &'a str,
+pub struct HttpResponse {
+    version: String,
     code: HttpStatus,
     headers: Vec<HttpHeader>,
     body: Vec<u8>,
 }
 
-impl<'a> HttpResponse<'a> {
+impl FromStr for HttpHeader {
+    type Err = ();
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        let parts: Vec<&str> = s.splitn(2, ':').collect();
+        if parts.len() != 2 {
+            return Err(());
+        }
+
+        let name_str = parts[0].trim();
+        let value_str = parts[1].trim();
+
+        let key = match name_str.to_ascii_lowercase().as_str() {
+            "content-type" => HttpHeaderName::ContentType,
+            "content-length" => HttpHeaderName::ContentLength,
+            "server" => HttpHeaderName::Server,
+            "date" => HttpHeaderName::Date,
+            "connection" => HttpHeaderName::Connection,
+            "cache-control" => HttpHeaderName::CacheControl,
+            "accept" => HttpHeaderName::Accept,
+            "accept-encoding" => HttpHeaderName::AcceptEncoding,
+            "user-agent" => HttpHeaderName::UserAgent,
+            "host" => HttpHeaderName::Host,
+            "authorization" => HttpHeaderName::Authorization,
+            "location" => HttpHeaderName::Location,
+            "set-cookie" => HttpHeaderName::SetCookie,
+            _ => HttpHeaderName::Custom(name_str.to_string()),
+        };
+
+        Ok(HttpHeader::new(key, value_str.to_string()))
+    }
+}
+
+impl HttpResponse {
     pub fn new() -> Self {
         Self {
-            version: HTTP_VERSION,
+            version: HTTP_VERSION.to_string(),
             code: HttpStatus::Ok,
             headers: Vec::new(),
             body: Vec::new(),
@@ -95,7 +136,7 @@ impl<'a> HttpResponse<'a> {
     }
 }
 
-impl fmt::Display for HttpResponse<'_> {
+impl fmt::Display for HttpResponse {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
         write!(
             f,
