@@ -8,6 +8,7 @@ pub const HTTP_DELIMITER: &str = "\r\n";
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum HttpHeaderName {
     ContentType,
+    ContentEncoding,
     ContentLength,
     Server,
     Date,
@@ -27,6 +28,7 @@ impl std::fmt::Display for HttpHeaderName {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let name = match self {
             HttpHeaderName::ContentType => "Content-Type",
+            HttpHeaderName::ContentEncoding => "Content-Encoding",
             HttpHeaderName::ContentLength => "Content-Length",
             HttpHeaderName::Server => "Server",
             HttpHeaderName::Date => "Date",
@@ -94,6 +96,7 @@ impl FromStr for HttpHeader {
 
         let key = match name_str.to_ascii_lowercase().as_str() {
             "content-type" => HttpHeaderName::ContentType,
+            "content-encoding" => HttpHeaderName::ContentEncoding,
             "content-length" => HttpHeaderName::ContentLength,
             "server" => HttpHeaderName::Server,
             "date" => HttpHeaderName::Date,

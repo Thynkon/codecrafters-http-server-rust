@@ -1,4 +1,6 @@
 use async_std::{net::TcpStream, prelude::*};
+use flate2::write::GzEncoder;
+use flate2::Compression;
 use futures::stream::StreamExt;
 
 use async_std::net::TcpListener;
@@ -27,16 +29,32 @@ fn index_handler(_request: &HttpRequest, response: &mut HttpResponse) {
 }
 
 fn echo_handler(request: &HttpRequest, response: &mut HttpResponse) {
-    let content = request.path.strip_prefix("/echo/").unwrap_or("");
+    let mut content = request.path.strip_prefix("/echo/").unwrap_or("");
     response.add_header(HttpHeader::new(
         HttpHeaderName::ContentType,
         "text/plain".to_string(),
     ));
-    response.add_header(HttpHeader::new(
-        HttpHeaderName::ContentLength,
-        content.len(),
-    ));
-    response.set_body(content.as_bytes());
+
+    if let Some(header) = request.get_header("Accept-Encoding") {
+        if header.get_value() == "gzip" {
+            let mut e = GzEncoder::new(Vec::new(), Compression::default());
+            e.write_all(content.as_bytes());
+            response.add_header(HttpHeader::new(HttpHeaderName::ContentEncoding, "gzip"));
+            let compressed_body = e.finish().unwrap();
+
+            response.set_body(&compressed_body);
+            response.add_header(HttpHeader::new(
+                HttpHeaderName::ContentLength,
+                compressed_body.len(),
+            ));
+        }
+    } else {
+        response.add_header(HttpHeader::new(
+            HttpHeaderName::ContentLength,
+            content.len(),
+        ));
+        response.set_body(content.as_bytes());
+    }
 }
 
 fn user_agent_handler(request: &HttpRequest, response: &mut HttpResponse) {
