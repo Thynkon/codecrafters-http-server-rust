@@ -27,7 +27,6 @@ impl FromStr for HttpRequest {
 
     fn from_str(str: &str) -> Result<Self, ()> {
         let mut lines = str.split(HTTP_DELIMITER);
-
         let request_line = lines.next().ok_or(())?;
         let mut parts = request_line.split_whitespace();
         let method: _ = parts.next().ok_or(())?.parse()?;

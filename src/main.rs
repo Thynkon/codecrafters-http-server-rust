@@ -2,8 +2,9 @@ use async_std::{net::TcpStream, prelude::*};
 use futures::stream::StreamExt;
 
 use async_std::net::TcpListener;
+use http_methods::HttpMethod;
 use std::fs::File;
-use std::io::Read;
+use std::io::{Read, Write};
 use std::path::Path;
 use std::str::FromStr;
 use std::sync::Arc;
@@ -56,34 +57,39 @@ fn user_agent_handler(request: &HttpRequest, response: &mut HttpResponse) {
     };
 }
 
-// fn file_handler(request: &HttpRequest, response: &mut HttpResponse) {
 fn file_handler(request: &HttpRequest, response: &mut HttpResponse, base_dir: &str) {
     let file_name = request.path.strip_prefix("/files/").unwrap_or("");
     let binding = base_dir.to_owned() + file_name;
     let path = Path::new(&binding);
 
-    println!("Path: {}, filename: {}", path.to_str().unwrap(), file_name);
+    if request.method == HttpMethod::Get {
+        println!("Path: {}, filename: {}", path.to_str().unwrap(), file_name);
 
-    if !path.exists() {
-        response.set_code(HttpStatus::NotFound);
-        return;
+        if !path.exists() {
+            response.set_code(HttpStatus::NotFound);
+            return;
+        }
+
+        let mut file = File::open(path).unwrap();
+
+        response.add_header(HttpHeader::new(
+            HttpHeaderName::ContentType,
+            "application/octet-stream".to_string(),
+        ));
+
+        let mut buffer = Vec::new();
+        file.read_to_end(&mut buffer).unwrap();
+
+        response.add_header(HttpHeader::new(HttpHeaderName::ContentLength, buffer.len()));
+        response.set_body(&buffer);
+    } else if request.method == HttpMethod::Post {
+        let mut file = File::create(path).unwrap();
+
+        file.write_all(request.body.as_slice());
+        response.set_code(HttpStatus::Created);
     }
-
-    let mut file = File::open(path).unwrap();
-
-    response.add_header(HttpHeader::new(
-        HttpHeaderName::ContentType,
-        "application/octet-stream".to_string(),
-    ));
-
-    let mut buffer = Vec::new();
-    file.read_to_end(&mut buffer).unwrap();
-
-    response.add_header(HttpHeader::new(HttpHeaderName::ContentLength, buffer.len()));
-    response.set_body(&buffer);
 }
 
-// fn request_handler(request: &HttpRequest) -> HttpResponse {
 fn request_handler(request: &HttpRequest, base_dir: &Option<String>) -> HttpResponse {
     let mut response = HttpResponse::new();
 
@@ -106,9 +112,9 @@ fn request_handler(request: &HttpRequest, base_dir: &Option<String>) -> HttpResp
 
 async fn handle_connection(mut stream: TcpStream, base_dir: Arc<Option<String>>) {
     let mut buffer = [0; 1024];
-    stream.read(&mut buffer).await.unwrap();
+    let nb_read = stream.read(&mut buffer).await.unwrap();
 
-    let s = str::from_utf8(&buffer).unwrap();
+    let s = std::str::from_utf8(&buffer[..nb_read]).unwrap();
     match HttpRequest::from_str(s) {
         Ok(request) => {
             let http_response = request_handler(&request, &base_dir);
