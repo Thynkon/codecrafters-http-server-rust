@@ -134,7 +134,7 @@ impl HttpResponse {
         self.code = code;
     }
 
-    pub fn set_body(&mut self, body: &[u8]) {
+    pub fn set_body(&mut self, body: Vec<u8>) {
         self.body = body.to_vec();
     }
 }

@@ -23,6 +23,7 @@ use http_status::*;
 
 const LISTENING_ADDR: &str = "127.0.0.1";
 const LISTENING_PORT: u32 = 4221;
+static SUPPORTED_ENCODINGS: [&str; 1] = ["gzip"];
 
 fn index_handler(_request: &HttpRequest, response: &mut HttpResponse) {
     response.set_code(HttpStatus::Ok);
@@ -36,25 +37,33 @@ fn echo_handler(request: &HttpRequest, response: &mut HttpResponse) {
     ));
 
     if let Some(header) = request.get_header("Accept-Encoding") {
-        if header.get_value() == "gzip" {
-            let mut e = GzEncoder::new(Vec::new(), Compression::default());
-            e.write_all(content.as_bytes());
-            response.add_header(HttpHeader::new(HttpHeaderName::ContentEncoding, "gzip"));
-            let compressed_body = e.finish().unwrap();
+        let header_value = header.get_value();
+        let requested_encodings = header_value.split(", ");
+        for encoding in requested_encodings {
+            if SUPPORTED_ENCODINGS.contains(&encoding) {
+                let mut e = GzEncoder::new(Vec::new(), Compression::default());
+                e.write_all(content.as_bytes());
+                response.add_header(HttpHeader::new(
+                    HttpHeaderName::ContentEncoding,
+                    encoding.to_owned(),
+                ));
+                let compressed_body = e.finish().unwrap();
 
-            response.set_body(&compressed_body);
-            response.add_header(HttpHeader::new(
-                HttpHeaderName::ContentLength,
-                compressed_body.len(),
-            ));
+                response.add_header(HttpHeader::new(
+                    HttpHeaderName::ContentLength,
+                    compressed_body.len(),
+                ));
+                response.set_body(compressed_body);
+                return;
+            }
         }
-    } else {
-        response.add_header(HttpHeader::new(
-            HttpHeaderName::ContentLength,
-            content.len(),
-        ));
-        response.set_body(content.as_bytes());
     }
+
+    response.add_header(HttpHeader::new(
+        HttpHeaderName::ContentLength,
+        content.len(),
+    ));
+    response.set_body(content.as_bytes().to_vec());
 }
 
 fn user_agent_handler(request: &HttpRequest, response: &mut HttpResponse) {
@@ -67,7 +76,7 @@ fn user_agent_handler(request: &HttpRequest, response: &mut HttpResponse) {
                 "text/plain".to_string(),
             ));
             response.add_header(HttpHeader::new(HttpHeaderName::ContentLength, res.len()));
-            response.set_body(res.as_bytes());
+            response.set_body(res.as_bytes().to_vec());
         }
         None => {
             response.set_code(HttpStatus::BadRequest);
@@ -99,7 +108,7 @@ fn file_handler(request: &HttpRequest, response: &mut HttpResponse, base_dir: &s
         file.read_to_end(&mut buffer).unwrap();
 
         response.add_header(HttpHeader::new(HttpHeaderName::ContentLength, buffer.len()));
-        response.set_body(&buffer);
+        response.set_body(buffer);
     } else if request.method == HttpMethod::Post {
         let mut file = File::create(path).unwrap();
 
