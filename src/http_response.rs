@@ -137,6 +137,10 @@ impl HttpResponse {
     pub fn set_body(&mut self, body: Vec<u8>) {
         self.body = body.to_vec();
     }
+
+    pub fn get_body(&self) -> &Vec<u8> {
+        &self.body
+    }
 }
 
 impl fmt::Display for HttpResponse {
@@ -156,14 +160,16 @@ impl fmt::Display for HttpResponse {
 
         write!(f, "{}", HTTP_DELIMITER)?;
 
-        match std::str::from_utf8(&self.body) {
-            Ok(text) => write!(f, "{}", text),
-            Err(_) => {
-                for byte in &self.body {
-                    write!(f, "{:02x}", byte)?;
-                }
-                Ok(())
-            }
-        }
+        Ok(())
+
+        // match std::str::from_utf8(&self.body) {
+        //     Ok(text) => write!(f, "{}", text),
+        //     Err(_) => {
+        //         for byte in &self.body {
+        //             write!(f, "{:02x}", byte)?;
+        //         }
+        //         Ok(())
+        //     }
+        // }
     }
 }

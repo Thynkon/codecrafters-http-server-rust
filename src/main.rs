@@ -53,6 +53,7 @@ fn echo_handler(request: &HttpRequest, response: &mut HttpResponse) {
                     HttpHeaderName::ContentLength,
                     compressed_body.len(),
                 ));
+
                 response.set_body(compressed_body);
                 return;
             }
@@ -147,6 +148,7 @@ async fn handle_connection(mut stream: TcpStream, base_dir: Arc<Option<String>>)
             let http_response = request_handler(&request, &base_dir);
             let response_str = http_response.to_string();
             stream.write_all(response_str.as_bytes()).await.unwrap();
+            stream.write_all(&http_response.get_body()).await.unwrap();
             stream.flush().await.unwrap();
         }
         Err(_) => {
