@@ -30,6 +30,7 @@ impl std::fmt::Display for HttpHeaderName {
             HttpHeaderName::ContentType => "Content-Type",
             HttpHeaderName::ContentEncoding => "Content-Encoding",
             HttpHeaderName::ContentLength => "Content-Length",
+            HttpHeaderName::Connection => "Connection",
             HttpHeaderName::Server => "Server",
             HttpHeaderName::Date => "Date",
             HttpHeaderName::Connection => "Connection",
@@ -98,6 +99,7 @@ impl FromStr for HttpHeader {
             "content-type" => HttpHeaderName::ContentType,
             "content-encoding" => HttpHeaderName::ContentEncoding,
             "content-length" => HttpHeaderName::ContentLength,
+            "connection" => HttpHeaderName::Connection,
             "server" => HttpHeaderName::Server,
             "date" => HttpHeaderName::Date,
             "connection" => HttpHeaderName::Connection,
@@ -161,15 +163,5 @@ impl fmt::Display for HttpResponse {
         write!(f, "{}", HTTP_DELIMITER)?;
 
         Ok(())
-
-        // match std::str::from_utf8(&self.body) {
-        //     Ok(text) => write!(f, "{}", text),
-        //     Err(_) => {
-        //         for byte in &self.body {
-        //             write!(f, "{:02x}", byte)?;
-        //         }
-        //         Ok(())
-        //     }
-        // }
     }
 }

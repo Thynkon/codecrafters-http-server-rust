@@ -20,6 +20,13 @@ impl HttpRequest {
             .iter()
             .find(|h| h.get_key().to_string() == header)
     }
+
+    pub fn must_close(&self) -> bool {
+        match self.get_header("Connection") {
+            Some(h) => h.get_value() == "Close",
+            None => false,
+        }
+    }
 }
 
 impl FromStr for HttpRequest {
