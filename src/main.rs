@@ -167,10 +167,10 @@ async fn handle_connection(mut stream: TcpStream, base_dir: Arc<Option<String>>)
                 let mut http_response = request_handler(&request, &base_dir);
 
                 if request.must_close() {
-                    let mut new_response = HttpResponse::new();
+                    let mut t = HttpResponse::new();
 
-                    new_response.add_header(HttpHeader::new(HttpHeaderName::Connection, "close"));
-                    stream.write_all(new_response.to_string().as_bytes()).await;
+                    t.add_header(HttpHeader::new(HttpHeaderName::Connection, "close"));
+                    stream.write_all(t.to_string().as_bytes()).await;
                     stream.flush().await;
                     stream.shutdown(std::net::Shutdown::Both).unwrap();
                     break;
