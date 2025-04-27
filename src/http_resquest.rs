@@ -22,10 +22,12 @@ impl HttpRequest {
     }
 
     pub fn must_close(&self) -> bool {
-        match self.get_header("Connection") {
-            Some(h) => h.get_value() == "Close",
+        let r = match self.get_header("Connection") {
+            Some(h) => h.get_value().to_lowercase() == "close",
             None => false,
-        }
+        };
+
+        r
     }
 }
 
@@ -70,7 +72,7 @@ impl fmt::Display for HttpRequest {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
         write!(
             f,
-            "{} {} HTTP/{} {}",
+            "{} {} {} {}",
             self.method, self.path, self.version, HTTP_DELIMITER
         )?;
 

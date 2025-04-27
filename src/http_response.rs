@@ -132,6 +132,20 @@ impl HttpResponse {
         self.headers.push(header);
     }
 
+    pub fn remove_header(&mut self, header: HttpHeader) {
+        if let Some(idx) = self.headers.iter().position(|h| h.key == header.key) {
+            self.headers.swap_remove(idx);
+        }
+    }
+
+    pub fn clear_headers(&mut self) {
+        self.headers.clear();
+    }
+
+    pub fn clear_body(&mut self) {
+        self.body.clear();
+    }
+
     pub fn set_code(&mut self, code: HttpStatus) {
         self.code = code;
     }

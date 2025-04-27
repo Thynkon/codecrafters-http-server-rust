@@ -164,7 +164,18 @@ async fn handle_connection(mut stream: TcpStream, base_dir: Arc<Option<String>>)
 
         match HttpRequest::from_str(s) {
             Ok(request) => {
-                let http_response = request_handler(&request, &base_dir);
+                let mut http_response = request_handler(&request, &base_dir);
+
+                if request.must_close() {
+                    let mut http_response = HttpResponse::new();
+
+                    http_response.add_header(HttpHeader::new(HttpHeaderName::Connection, "close"));
+                    stream.write_all(http_response.to_string().as_bytes()).await;
+                    stream.flush().await;
+                    stream.shutdown(std::net::Shutdown::Both).unwrap();
+                    break;
+                }
+
                 let response_str = http_response.to_string();
                 if let Err(e) = stream.write_all(response_str.as_bytes()).await {
                     eprintln!("Error writing response: {:?}", e);
@@ -176,10 +187,6 @@ async fn handle_connection(mut stream: TcpStream, base_dir: Arc<Option<String>>)
                 }
                 if let Err(e) = stream.flush().await {
                     eprintln!("Error flushing stream: {:?}", e);
-                    break;
-                }
-
-                if request.must_close() {
                     break;
                 }
             }
@@ -195,46 +202,6 @@ async fn handle_connection(mut stream: TcpStream, base_dir: Arc<Option<String>>)
             }
         }
     }
-
-    // loop {
-    //     let nb_read = match stream.read(&mut buffer).await {
-    //         Ok(0) => {
-    //             // Client closed connection
-    //             break;
-    //         }
-    //         Ok(n) => n,
-    //         Err(e) => {
-    //             eprintln!("Error reading from stream: {:?}", e);
-    //             break;
-    //         }
-    //     };
-    //
-    //     let s = match std::str::from_utf8(&buffer[..nb_read]) {
-    //         Ok(s) => s,
-    //         Err(_) => {
-    //             eprintln!("Invalid UTF-8 received");
-    //             break;
-    //         }
-    //     };
-    // // let nb_read = stream.read(&mut buffer).await.unwrap();
-    //
-    // let s = std::str::from_utf8(&buffer[..nb_read]).unwrap();
-    // match HttpRequest::from_str(s) {
-    //     Ok(request) => {
-    //         let http_response = request_handler(&request, &base_dir);
-    //         let response_str = http_response.to_string();
-    //         stream.write_all(response_str.as_bytes()).await.unwrap();
-    //         stream.write_all(&http_response.get_body()).await.unwrap();
-    //         stream.flush().await.unwrap();
-    //     }
-    //     Err(_) => {
-    //         let mut bad_request = HttpResponse::new();
-    //         bad_request.set_code(HttpStatus::BadRequest);
-    //         let response_str = bad_request.to_string();
-    //         stream.write_all(response_str.as_bytes()).await.unwrap();
-    //         stream.flush().await.unwrap();
-    //     }
-    // }
 }
 
 #[async_std::main]
