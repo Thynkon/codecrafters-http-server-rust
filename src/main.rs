@@ -164,12 +164,13 @@ async fn handle_connection(mut stream: TcpStream, base_dir: Arc<Option<String>>)
 
         match HttpRequest::from_str(s) {
             Ok(request) => {
-                let http_response = request_handler(&request, &base_dir);
+                let mut http_response = request_handler(&request, &base_dir);
                 if request.must_close() {
-                    let mut t = HttpResponse::new();
+                    // let mut t = HttpResponse::new();
 
-                    t.add_header(HttpHeader::new(HttpHeaderName::Connection, "close"));
-                    stream.write_all(t.to_string().as_bytes()).await;
+                    http_response.add_header(HttpHeader::new(HttpHeaderName::Connection, "close"));
+                    stream.write_all(http_response.to_string().as_bytes()).await;
+                    stream.write_all(http_response.get_body()).await;
                     stream.flush().await;
                     stream.shutdown(std::net::Shutdown::Both).unwrap();
                     break;
