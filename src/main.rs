@@ -166,8 +166,6 @@ async fn handle_connection(mut stream: TcpStream, base_dir: Arc<Option<String>>)
             Ok(request) => {
                 let mut http_response = request_handler(&request, &base_dir);
                 if request.must_close() {
-                    // let mut t = HttpResponse::new();
-
                     http_response.add_header(HttpHeader::new(HttpHeaderName::Connection, "close"));
                     stream.write_all(http_response.to_string().as_bytes()).await;
                     stream.write_all(http_response.get_body()).await;
