@@ -164,8 +164,7 @@ async fn handle_connection(mut stream: TcpStream, base_dir: Arc<Option<String>>)
 
         match HttpRequest::from_str(s) {
             Ok(request) => {
-                let mut http_response = request_handler(&request, &base_dir);
-
+                let http_response = request_handler(&request, &base_dir);
                 if request.must_close() {
                     let mut t = HttpResponse::new();
 
